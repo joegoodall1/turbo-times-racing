@@ -1,10 +1,10 @@
 // TURBO TIMES — Offline Service Worker (Android & iOS PWA)
 
-const CACHE_NAME = "turbo-times-v1";
+const CACHE_NAME = "turbo-times-v2";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
+  "./styles.css?v=2",
   "./data.js",
   "./audio.js",
   "./renderer.js",
@@ -40,22 +40,18 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(event.request.url);
 
-  // Same-origin app shell: Cache First, updating in background if online
+  // Same-origin app shell: Network First so updates appear immediately, falling back to cache offline
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(event.request).then(cached => {
-        const networkFetch = fetch(event.request)
-          .then(response => {
-            if (response && response.status === 200) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
-
-        return cached || networkFetch;
-      })
+      fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }
