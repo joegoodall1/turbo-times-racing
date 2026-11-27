@@ -1,10 +1,10 @@
 // TURBO TIMES — Offline Service Worker (Android & iOS PWA)
 
-const CACHE_NAME = "turbo-times-v2";
+const CACHE_NAME = "turbo-times-v3";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=2",
+  "./styles.css?v=3",
   "./data.js",
   "./audio.js",
   "./renderer.js",
