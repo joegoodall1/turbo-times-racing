@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -66,6 +66,10 @@
             <div class="preview-chip">
               <span class="preview-label">Turbo</span>
               <span id="lobby-flame-name" class="preview-val">Classic Fire</span>
+            </div>
+            <div id="lobby-topper-chip" class="preview-chip hidden">
+              <span class="preview-label">Topper</span>
+              <span id="lobby-topper-name" class="preview-val">No Topper</span>
             </div>
             <div class="preview-chip">
               <span class="preview-label">Track</span>
@@ -302,7 +306,7 @@
         <div class="modal-header">
           <div>
             <h2 id="garage-title">🔧 Turbo Garage</h2>
-            <p class="modal-sub">Spend your stars to unlock new cars, turbo flames, and tracks!</p>
+            <p id="garage-progress" class="modal-sub">Spend your stars to unlock new cars, turbo flames, toppers, and tracks!</p>
           </div>
           <div class="modal-header-right">
             <div class="stat-pill stars-pill">
@@ -314,8 +318,9 @@
         </div>
 
         <div class="garage-tabs" role="tablist">
-          <button class="garage-tab active" data-tab="cars" type="button">🏎️ Race Cars</button>
-          <button class="garage-tab" data-tab="flames" type="button">🔥 Turbo Flames</button>
+          <button class="garage-tab active" data-tab="cars" type="button">🏎️ Cars</button>
+          <button class="garage-tab" data-tab="flames" type="button">🔥 Flames</button>
+          <button class="garage-tab" data-tab="toppers" type="button">👑 Toppers</button>
           <button class="garage-tab" data-tab="tracks" type="button">🛣️ Tracks</button>
         </div>
 
@@ -326,9 +331,9 @@
     </div>
   </div>
 
-  <script src="data.js"></script>
-  <script src="audio.js"></script>
-  <script src="renderer.js"></script>
-  <script src="game.js"></script>
+  <script src="data.js?v=4"></script>
+  <script src="audio.js?v=4"></script>
+  <script src="renderer.js?v=4"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>

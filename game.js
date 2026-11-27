@@ -4,6 +4,7 @@
   const {
     CARS,
     FLAMES,
+    TOPPERS,
     TRACKS,
     RIVALS,
     SPEED_PRESETS,
@@ -23,9 +24,11 @@
     stars: 0,
     unlockedCars: ["red-rocket"],
     unlockedFlames: ["classic-fire"],
+    unlockedToppers: ["none"],
     unlockedTracks: ["sunny-speedway"],
     equippedCar: "red-rocket",
     equippedFlame: "classic-fire",
+    equippedTopper: "none",
     equippedTrack: "sunny-speedway",
     tableStars: {}, // { "2": 3, "6": 2 }
     soundEnabled: true,
@@ -45,7 +48,9 @@
         ...parsed,
         unlockedCars: Array.isArray(parsed.unlockedCars) && parsed.unlockedCars.length ? parsed.unlockedCars : ["red-rocket"],
         unlockedFlames: Array.isArray(parsed.unlockedFlames) && parsed.unlockedFlames.length ? parsed.unlockedFlames : ["classic-fire"],
+        unlockedToppers: Array.isArray(parsed.unlockedToppers) && parsed.unlockedToppers.length ? parsed.unlockedToppers : ["none"],
         unlockedTracks: Array.isArray(parsed.unlockedTracks) && parsed.unlockedTracks.length ? parsed.unlockedTracks : ["sunny-speedway"],
+        equippedTopper: typeof parsed.equippedTopper === "string" ? parsed.equippedTopper : "none",
         selectedTables: Array.isArray(parsed.selectedTables) && parsed.selectedTables.length ? parsed.selectedTables : [2],
         tableStars: parsed.tableStars && typeof parsed.tableStars === "object" ? parsed.tableStars : {}
       };
@@ -80,6 +85,8 @@
     lobbyCarCanvas: document.getElementById("lobby-car-canvas"),
     lobbyCarName: document.getElementById("lobby-car-name"),
     lobbyFlameName: document.getElementById("lobby-flame-name"),
+    lobbyTopperChip: document.getElementById("lobby-topper-chip"),
+    lobbyTopperName: document.getElementById("lobby-topper-name"),
     lobbyTrackName: document.getElementById("lobby-track-name"),
     btnCustomizeShortcut: document.getElementById("btn-customize-shortcut"),
 
@@ -140,6 +147,7 @@
 
     // Garage Modal
     modalGarage: document.getElementById("modal-garage"),
+    garageProgress: document.getElementById("garage-progress"),
     garageStars: document.getElementById("garage-stars"),
     btnCloseGarage: document.getElementById("btn-close-garage"),
     garageTabs: Array.from(document.querySelectorAll(".garage-tab")),
@@ -149,6 +157,7 @@
   // ==================== HELPERS ====================
   function getCar(id) { return CARS.find(c => c.id === id) || CARS[0]; }
   function getFlame(id) { return FLAMES.find(f => f.id === id) || FLAMES[0]; }
+  function getTopper(id) { return TOPPERS.find(t => t.id === id) || TOPPERS[0]; }
   function getTrack(id) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
 
   function ordinal(n) {
@@ -161,8 +170,9 @@
   function hasAffordableUnlock() {
     const canCar = CARS.some(c => !profile.unlockedCars.includes(c.id) && profile.stars >= c.cost);
     const canFlame = FLAMES.some(f => !profile.unlockedFlames.includes(f.id) && profile.stars >= f.cost);
+    const canTopper = TOPPERS.some(t => !profile.unlockedToppers.includes(t.id) && profile.stars >= t.cost);
     const canTrack = TRACKS.some(t => !profile.unlockedTracks.includes(t.id) && profile.stars >= t.cost);
-    return canCar || canFlame || canTrack;
+    return canCar || canFlame || canTopper || canTrack;
   }
 
   function updateGlobalHUD() {
@@ -173,6 +183,11 @@
 
     el.lobbyCarName.textContent = getCar(profile.equippedCar).name;
     el.lobbyFlameName.textContent = getFlame(profile.equippedFlame).name;
+    const topperObj = getTopper(profile.equippedTopper);
+    if (el.lobbyTopperChip && el.lobbyTopperName) {
+      el.lobbyTopperChip.classList.toggle("hidden", topperObj.id === "none");
+      el.lobbyTopperName.textContent = topperObj.name;
+    }
     el.lobbyTrackName.textContent = getTrack(profile.equippedTrack).name;
   }
 
@@ -256,7 +271,8 @@
         getCar(profile.equippedCar),
         getFlame(profile.equippedFlame),
         getTrack(profile.equippedTrack),
-        time
+        time,
+        profile.equippedTopper
       );
     }
     requestAnimationFrame(animateLobbyPreview);
@@ -278,8 +294,29 @@
 
   function renderGarage() {
     el.garageStars.textContent = profile.stars;
+
+    const totalUnlocked =
+      profile.unlockedCars.length +
+      profile.unlockedFlames.length +
+      profile.unlockedToppers.length +
+      profile.unlockedTracks.length;
+    const totalItems = CARS.length + FLAMES.length + TOPPERS.length + TRACKS.length;
+    if (el.garageProgress) {
+      el.garageProgress.textContent = `Collection: ${totalUnlocked} / ${totalItems} unlocked — earn stars to collect them all!`;
+    }
+
+    const tabLabels = {
+      cars: `🏎️ Cars (${profile.unlockedCars.length}/${CARS.length})`,
+      flames: `🔥 Flames (${profile.unlockedFlames.length}/${FLAMES.length})`,
+      toppers: `👑 Toppers (${profile.unlockedToppers.length}/${TOPPERS.length})`,
+      tracks: `🛣️ Tracks (${profile.unlockedTracks.length}/${TRACKS.length})`
+    };
+
     el.garageTabs.forEach(tab => {
       tab.classList.toggle("active", tab.dataset.tab === activeGarageTab);
+      if (tabLabels[tab.dataset.tab]) {
+        tab.textContent = tabLabels[tab.dataset.tab];
+      }
     });
 
     el.garageGrid.innerHTML = "";
@@ -339,7 +376,70 @@
           car,
           getFlame(profile.equippedFlame),
           getTrack(profile.equippedTrack),
-          600
+          600,
+          profile.equippedTopper
+        );
+      });
+    } else if (activeGarageTab === "toppers") {
+      const currentCar = getCar(profile.equippedCar);
+      const currentFlame = getFlame(profile.equippedFlame);
+      const currentTrack = getTrack(profile.equippedTrack);
+
+      TOPPERS.forEach(topper => {
+        const unlocked = profile.unlockedToppers.includes(topper.id);
+        const equipped = profile.equippedTopper === topper.id;
+        const canBuy = !unlocked && profile.stars >= topper.cost;
+
+        const card = document.createElement("div");
+        card.className = `garage-card${equipped ? " equipped" : ""}`;
+
+        const previewDiv = document.createElement("div");
+        previewDiv.className = "garage-preview";
+        const cvs = document.createElement("canvas");
+        cvs.width = 210;
+        cvs.height = 92;
+        previewDiv.appendChild(cvs);
+
+        card.appendChild(previewDiv);
+        card.insertAdjacentHTML("beforeend", `
+          <div class="garage-info">
+            <h3>${topper.name}</h3>
+            <p>${topper.tagline}</p>
+          </div>
+        `);
+
+        const btn = buildGarageActionBtn({
+          unlocked,
+          equipped,
+          canBuy,
+          cost: topper.cost,
+          onEquip: () => {
+            profile.equippedTopper = topper.id;
+            AudioFX.click();
+            saveProfile();
+            updateGlobalHUD();
+            renderGarage();
+          },
+          onBuy: () => {
+            profile.stars -= topper.cost;
+            profile.unlockedToppers.push(topper.id);
+            profile.equippedTopper = topper.id;
+            AudioFX.unlockFanfare();
+            saveProfile();
+            updateGlobalHUD();
+            renderGarage();
+          }
+        });
+        card.appendChild(btn);
+        el.garageGrid.appendChild(card);
+
+        Renderer.drawPreviewCanvas(
+          cvs,
+          currentCar,
+          currentFlame,
+          currentTrack,
+          600,
+          topper.id
         );
       });
     } else if (activeGarageTab === "flames") {
@@ -520,6 +620,7 @@
       speedCfg,
       car: getCar(profile.equippedCar),
       flame: getFlame(profile.equippedFlame),
+      topper: profile.equippedTopper,
       track: getTrack(profile.equippedTrack),
       player: {
         progress: 0,

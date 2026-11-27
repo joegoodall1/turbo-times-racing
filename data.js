@@ -39,6 +39,18 @@ window.TurboData = (() => {
       style: "muscle"
     },
     {
+      id: "turbo-police",
+      name: "Turbo Police",
+      tagline: "Flashing siren interceptor!",
+      cost: 40,
+      body: "#1e293b",
+      accent: "#38bdf8",
+      stripe: "#ffffff",
+      spoiler: "#0f172a",
+      cockpit: "#bae6fd",
+      style: "police"
+    },
+    {
       id: "shadow-viper",
       name: "Shadow Viper",
       tagline: "Stealth neon night racer",
@@ -49,6 +61,18 @@ window.TurboData = (() => {
       spoiler: "#7e22ce",
       cockpit: "#c084fc",
       style: "f1"
+    },
+    {
+      id: "monster-smash",
+      name: "Monster Smash",
+      tagline: "Giant-wheel monster truck!",
+      cost: 65,
+      body: "#e11d48",
+      accent: "#facc15",
+      stripe: "#0f172a",
+      spoiler: "#881337",
+      cockpit: "#fde047",
+      style: "monster"
     },
     {
       id: "cyber-blaze",
@@ -63,9 +87,21 @@ window.TurboData = (() => {
       style: "hyper"
     },
     {
+      id: "lava-beast",
+      name: "Lava Beast",
+      tagline: "Forged in volcano magma",
+      cost: 95,
+      body: "#27272a",
+      accent: "#f97316",
+      stripe: "#ef4444",
+      spoiler: "#9a3412",
+      cockpit: "#fde047",
+      style: "muscle"
+    },
+    {
       id: "golden-dragon",
       name: "Golden Dragon",
-      tagline: "Ultimate champion supercar",
+      tagline: "Championship gold supercar",
       cost: 110,
       body: "#f59e0b",
       accent: "#fef08a",
@@ -73,6 +109,66 @@ window.TurboData = (() => {
       spoiler: "#92400e",
       cockpit: "#fffbeb",
       style: "hyper"
+    },
+    {
+      id: "mega-shark",
+      name: "Mega Shark",
+      tagline: "Razor fin ocean speedster!",
+      cost: 135,
+      body: "#0369a1",
+      accent: "#e2e8f0",
+      stripe: "#38bdf8",
+      spoiler: "#0c4a6e",
+      cockpit: "#7dd3fc",
+      style: "shark"
+    },
+    {
+      id: "arctic-frost",
+      name: "Arctic Frost",
+      tagline: "Sub-zero ice crystal racer",
+      cost: 165,
+      body: "#e0f2fe",
+      accent: "#0284c7",
+      stripe: "#38bdf8",
+      spoiler: "#0369a1",
+      cockpit: "#0ea5e9",
+      style: "gt"
+    },
+    {
+      id: "stealth-jet",
+      name: "Stealth Jet",
+      tagline: "Supersonic winged jet-car!",
+      cost: 200,
+      body: "#334155",
+      accent: "#22c55e",
+      stripe: "#94a3b8",
+      spoiler: "#0f172a",
+      cockpit: "#4ade80",
+      style: "jet"
+    },
+    {
+      id: "galaxy-nova",
+      name: "Galaxy Nova",
+      tagline: "Cosmic starlight hypercar",
+      cost: 250,
+      body: "#4c1d95",
+      accent: "#f472b6",
+      stripe: "#38bdf8",
+      spoiler: "#831843",
+      cockpit: "#f0abfc",
+      style: "hyper"
+    },
+    {
+      id: "diamond-king",
+      name: "Diamond King",
+      tagline: "Ultimate legendary superjet!",
+      cost: 320,
+      body: "#67e8f9",
+      accent: "#fef08a",
+      stripe: "#ffffff",
+      spoiler: "#0284c7",
+      cockpit: "#ffffff",
+      style: "jet"
     }
   ];
 
@@ -99,6 +195,13 @@ window.TurboData = (() => {
       colors: ["#f7fee7", "#bef264", "#4ade80", "#16a34a"]
     },
     {
+      id: "lava-magma",
+      name: "Lava Magma",
+      tagline: "Molten volcano sparks",
+      cost: 28,
+      colors: ["#fef08a", "#fb923c", "#dc2626", "#7f1d1d"]
+    },
+    {
       id: "electric-volt",
       name: "Electric Volt",
       tagline: "Crackling purple sparks",
@@ -106,11 +209,96 @@ window.TurboData = (() => {
       colors: ["#ffffff", "#f0abfc", "#a855f7", "#6366f1"]
     },
     {
+      id: "ice-frost",
+      name: "Ice Frost",
+      tagline: "Blizzard frost trail",
+      cost: 45,
+      colors: ["#ffffff", "#e0f2fe", "#7dd3fc", "#0284c7"]
+    },
+    {
       id: "rainbow-hyper",
       name: "Rainbow Hyper",
       tagline: "Prismatic mega-boost!",
       cost: 60,
       colors: ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0ea5e9", "#a855f7"]
+    },
+    {
+      id: "galaxy-stardust",
+      name: "Galaxy Stardust",
+      tagline: "Outer-space comet tail",
+      cost: 80,
+      colors: ["#ffffff", "#f472b6", "#a855f7", "#312e81"]
+    },
+    {
+      id: "golden-sparks",
+      name: "Golden Sparks",
+      tagline: "Champion lightning gold",
+      cost: 115,
+      colors: ["#ffffff", "#fef9c3", "#facc15", "#d97706"]
+    },
+    {
+      id: "dragon-breath",
+      name: "Dragon Breath",
+      tagline: "Mythic emerald & gold fire!",
+      cost: 160,
+      colors: ["#fef08a", "#4ade80", "#06b6d4", "#7e22ce"]
+    }
+  ];
+
+  const TOPPERS = [
+    {
+      id: "none",
+      name: "No Topper",
+      tagline: "Sleek clean roof",
+      cost: 0
+    },
+    {
+      id: "champ-1",
+      name: "Number #1",
+      tagline: "Bold racing champion badge",
+      cost: 12
+    },
+    {
+      id: "siren",
+      name: "Turbo Siren",
+      tagline: "Flashing red & blue lights!",
+      cost: 25
+    },
+    {
+      id: "shark-fin",
+      name: "Shark Fin",
+      tagline: "Razor-sharp aero fin",
+      cost: 40
+    },
+    {
+      id: "dino-spikes",
+      name: "Dino Spikes",
+      tagline: "Spiky stegosaurus ridge!",
+      cost: 55
+    },
+    {
+      id: "mini-rocket",
+      name: "Roof Rocket",
+      tagline: "Extra booster on top!",
+      cost: 75
+    },
+    {
+      id: "lightning",
+      name: "Lightning Bolt",
+      tagline: "Glowing electric bolt",
+      cost: 95
+    },
+    {
+      id: "gold-crown",
+      name: "Gold Crown",
+      tagline: "Royal king of times tables!",
+      cost: 140
+    },
+    {
+      id: "dragon-wings",
+      name: "Dragon Wings",
+      tagline: "Legendary golden wings!",
+      cost: 200
     }
   ];
 
@@ -158,6 +346,20 @@ window.TurboData = (() => {
       propType: "neon"
     },
     {
+      id: "snowy-glacier",
+      name: "Snowy Glacier",
+      tagline: "Icy pines & frosted track",
+      cost: 55,
+      bg: "#e0f2fe",
+      grassAlt: "#bae6fd",
+      road: "#475569",
+      roadEdge: "#0284c7",
+      curbA: "#38bdf8",
+      curbB: "#ffffff",
+      laneLine: "rgba(224,242,254,0.7)",
+      propType: "snow"
+    },
+    {
       id: "volcano-island",
       name: "Volcano Island",
       tagline: "Lava rivers & obsidian road",
@@ -170,6 +372,48 @@ window.TurboData = (() => {
       curbB: "#fde047",
       laneLine: "rgba(253,224,71,0.55)",
       propType: "lava"
+    },
+    {
+      id: "tropical-beach",
+      name: "Tropical Beach",
+      tagline: "Golden sand & palm trees",
+      cost: 85,
+      bg: "#fde047",
+      grassAlt: "#facc15",
+      road: "#475569",
+      roadEdge: "#0ea5e9",
+      curbA: "#14b8a6",
+      curbB: "#ffffff",
+      laneLine: "rgba(255,255,255,0.65)",
+      propType: "beach"
+    },
+    {
+      id: "dino-jungle",
+      name: "Dino Jungle",
+      tagline: "Deep prehistoric rainforest",
+      cost: 120,
+      bg: "#14532d",
+      grassAlt: "#166534",
+      road: "#3f3f46",
+      roadEdge: "#365314",
+      curbA: "#84cc16",
+      curbB: "#fef08a",
+      laneLine: "rgba(190,242,100,0.6)",
+      propType: "jungle"
+    },
+    {
+      id: "rainbow-space",
+      name: "Rainbow Space",
+      tagline: "Starry cosmic super-highway!",
+      cost: 175,
+      bg: "#090d1f",
+      grassAlt: "#171436",
+      road: "#1e1b4b",
+      roadEdge: "#a855f7",
+      curbA: "#f472b6",
+      curbB: "#facc15",
+      laneLine: "rgba(250,204,21,0.7)",
+      propType: "space"
     }
   ];
 
@@ -332,6 +576,7 @@ window.TurboData = (() => {
   return {
     CARS,
     FLAMES,
+    TOPPERS,
     TRACKS,
     RIVALS,
     SPEED_PRESETS,
