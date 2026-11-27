@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TURBO TIMES — Super Racing Times Tables</title>
+  <meta name="description" content="Fun Super Racing game to practice times tables from 1x to 12x with turbo boosts, streaks, and unlockable cars." />
+  <meta name="theme-color" content="#0b1224" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Turbo Times" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Persistent Bar -->
+    <header class="topbar">
+      <div class="brand" id="btn-home" role="button" tabindex="0" title="Back to Home">
+        <span class="brand-badge">🏎️</span>
+        <div class="brand-text">
+          <span class="brand-title">TURBO TIMES</span>
+          <span class="brand-sub">Super Racing Maths</span>
+        </div>
+      </div>
+
+      <div class="topbar-stats">
+        <button id="btn-install" class="btn-pill btn-install hidden" type="button" title="Install App">
+          <span>📲</span> Install
+        </button>
+        <div class="stat-pill stars-pill" title="Total Stars Earned">
+          <span class="pill-icon">⭐</span>
+          <span id="total-stars">0</span>
+        </div>
+        <button id="btn-garage" class="btn-pill btn-garage" type="button">
+          <span>🔧</span> Garage
+          <span id="garage-badge" class="notify-dot hidden">!</span>
+        </button>
+        <button id="btn-sound" class="btn-icon" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: LOBBY / SETUP -->
+    <main id="screen-lobby" class="screen screen-lobby active">
+      <section class="hero-card">
+        <div class="hero-left">
+          <div class="hero-tag">🏁 Ready to Race?</div>
+          <h1>Pick your times tables &amp; hit the turbo!</h1>
+          <p class="hero-desc">
+            Answer fast to fire your <strong>Turbo Boost</strong>, build mega streaks, overtake rival racers, and unlock awesome cars &amp; tracks!
+          </p>
+
+          <div class="preview-strip">
+            <div class="preview-chip">
+              <span class="preview-label">Car</span>
+              <span id="lobby-car-name" class="preview-val">Red Rocket</span>
+            </div>
+            <div class="preview-chip">
+              <span class="preview-label">Turbo</span>
+              <span id="lobby-flame-name" class="preview-val">Classic Fire</span>
+            </div>
+            <div class="preview-chip">
+              <span class="preview-label">Track</span>
+              <span id="lobby-track-name" class="preview-val">Sunny Speedway</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-car-stage">
+          <canvas id="lobby-car-canvas" width="280" height="160" aria-label="Your selected race car"></canvas>
+          <button id="btn-customize-shortcut" class="btn-mini-customize" type="button">
+            ✨ Customise Car &amp; Track
+          </button>
+        </div>
+      </section>
+
+      <section class="setup-grid">
+        <!-- Table Picker Card -->
+        <div class="panel-card tables-card">
+          <div class="panel-header">
+            <h2>1. Choose Times Tables</h2>
+            <div class="segmented-control" role="group" aria-label="Selection mode">
+              <button id="mode-single" class="seg-btn active" type="button">Single Table</button>
+              <button id="mode-mix" class="seg-btn" type="button">Mix Tables</button>
+            </div>
+          </div>
+
+          <div id="mix-presets" class="preset-row hidden">
+            <button class="preset-chip" data-tables="2,5,10" type="button">Starter (2, 5, 10)</button>
+            <button class="preset-chip" data-tables="3,4,6" type="button">Mid (3, 4, 6)</button>
+            <button class="preset-chip" data-tables="7,8,9" type="button">Tricky (7, 8, 9)</button>
+            <button class="preset-chip" data-tables="1,2,3,4,5,6,7,8,9,10,11,12" type="button">All (1–12)</button>
+          </div>
+
+          <div id="tables-grid" class="tables-grid" role="group" aria-label="Times tables 1 to 12">
+            <!-- Populated by JS -->
+          </div>
+          <p id="tables-helper" class="helper-note">
+            Racing the <strong>2×</strong> table (2 × 1 up to 2 × 12)
+          </p>
+        </div>
+
+        <!-- Race Settings Card -->
+        <div class="panel-card options-card">
+          <div class="panel-header">
+            <h2>2. Race Setup</h2>
+          </div>
+
+          <div class="option-block">
+            <label class="option-label">How do you want to answer?</label>
+            <div class="choice-row">
+              <button id="ans-mc" class="choice-tile active" type="button">
+                <span class="tile-emoji">🎯</span>
+                <span class="tile-title">4 Choices</span>
+                <span class="tile-sub">Tap big buttons</span>
+              </button>
+              <button id="ans-pad" class="choice-tile" type="button">
+                <span class="tile-emoji">⌨️</span>
+                <span class="tile-title">Number Pad</span>
+                <span class="tile-sub">Type or tap digits</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="option-block">
+            <label class="option-label">Rival Speed</label>
+            <div class="speed-row">
+              <button class="speed-btn" data-speed="cruiser" type="button">
+                🐢 Cruiser
+              </button>
+              <button class="speed-btn active" data-speed="racer" type="button">
+                🏎️ Racer
+              </button>
+              <button class="speed-btn" data-speed="pro" type="button">
+                🚀 Turbo Pro
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-start-race" class="btn-start-race" type="button">
+            <span class="start-flag">🏁</span>
+            <span>START RACE!</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- SCREEN 2: ACTIVE RACE -->
+    <main id="screen-race" class="screen screen-race">
+      <!-- Race HUD -->
+      <div class="race-hud">
+        <div class="hud-group">
+          <button id="btn-quit-race" class="btn-quit" type="button" title="Exit Race">← Pit Stop</button>
+          <div class="hud-chip pos-chip">
+            <span class="hud-label">POS</span>
+            <span id="hud-position" class="hud-value">1st</span>
+          </div>
+          <div class="hud-chip lap-chip">
+            <span class="hud-label">GATE</span>
+            <span id="hud-progress" class="hud-value">1 / 12</span>
+          </div>
+        </div>
+
+        <div class="hud-progress-track" aria-label="Race progress">
+          <div id="hud-progress-fill" class="hud-progress-fill"></div>
+          <span id="hud-progress-car" class="hud-progress-car">🏎️</span>
+          <span class="hud-progress-flag">🏁</span>
+        </div>
+
+        <div class="hud-group">
+          <div id="hud-streak-chip" class="hud-chip streak-chip">
+            <span class="hud-label">STREAK</span>
+            <span id="hud-streak" class="hud-value">🔥 0</span>
+          </div>
+          <button id="btn-switch-input" class="btn-mode-toggle" type="button" title="Switch Answer Mode">
+            ⌨️ Pad
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Racetrack Canvas -->
+      <div class="track-stage">
+        <canvas id="race-canvas"></canvas>
+
+        <!-- Countdown Overlay -->
+        <div id="countdown-overlay" class="countdown-overlay hidden">
+          <div id="countdown-text" class="countdown-text">3</div>
+        </div>
+
+        <!-- Pit Crew Feedback Banner -->
+        <div id="pit-banner" class="pit-banner hidden" aria-live="polite">
+          <span id="pit-banner-icon" class="pit-icon">⚡</span>
+          <span id="pit-banner-text" class="pit-text">TURBO BOOST!</span>
+        </div>
+      </div>
+
+      <!-- Question & Controls Console -->
+      <section class="race-console">
+        <div class="question-box">
+          <div class="question-top-row">
+            <span id="question-table-tag" class="question-tag">6× Table</span>
+            <button id="btn-hint" class="btn-hint" type="button" title="Get a Pit Crew Hint">
+              💡 Hint
+            </button>
+          </div>
+
+          <div class="equation-display" aria-live="polite">
+            <span id="eq-a">6</span>
+            <span class="eq-op">×</span>
+            <span id="eq-b">7</span>
+            <span class="eq-eq">=</span>
+            <span id="eq-answer" class="eq-answer">?</span>
+          </div>
+
+          <div id="hint-box" class="hint-box hidden"></div>
+        </div>
+
+        <!-- Multiple Choice Panel -->
+        <div id="controls-mc" class="controls-mc">
+          <button class="mc-btn" data-index="0" type="button"></button>
+          <button class="mc-btn" data-index="1" type="button"></button>
+          <button class="mc-btn" data-index="2" type="button"></button>
+          <button class="mc-btn" data-index="3" type="button"></button>
+        </div>
+
+        <!-- Number Pad Panel -->
+        <div id="controls-pad" class="controls-pad hidden">
+          <div class="pad-grid">
+            <button class="pad-key" data-key="1" type="button">1</button>
+            <button class="pad-key" data-key="2" type="button">2</button>
+            <button class="pad-key" data-key="3" type="button">3</button>
+            <button class="pad-key" data-key="4" type="button">4</button>
+            <button class="pad-key" data-key="5" type="button">5</button>
+            <button class="pad-key" data-key="6" type="button">6</button>
+            <button class="pad-key" data-key="7" type="button">7</button>
+            <button class="pad-key" data-key="8" type="button">8</button>
+            <button class="pad-key" data-key="9" type="button">9</button>
+            <button class="pad-key pad-del" data-key="del" type="button">⌫</button>
+            <button class="pad-key" data-key="0" type="button">0</button>
+            <button class="pad-key pad-go" data-key="go" type="button">GO!</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SCREEN 3: FINISH PODIUM -->
+    <main id="screen-results" class="screen screen-results">
+      <div class="results-card">
+        <div id="results-trophy" class="results-trophy">🏆</div>
+        <h1 id="results-headline" class="results-headline">1ST PLACE! CHAMPION!</h1>
+        <p id="results-sub" class="results-sub">Awesome turbo driving on the 6× table!</p>
+
+        <div id="results-stars-row" class="results-stars-row">
+          <span class="big-star">⭐</span>
+          <span class="big-star">⭐</span>
+          <span class="big-star">⭐</span>
+        </div>
+
+        <div class="results-stats-grid">
+          <div class="res-stat">
+            <span class="res-label">Stars Earned</span>
+            <span id="res-stars-earned" class="res-val">+15 ⭐</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-label">Accuracy</span>
+            <span id="res-accuracy" class="res-val">100%</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-label">Best Streak</span>
+            <span id="res-best-streak" class="res-val">🔥 12</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-label">Race Time</span>
+            <span id="res-time" class="res-val">28.4s</span>
+          </div>
+        </div>
+
+        <div id="results-missed-box" class="missed-box hidden">
+          <h3>🔧 Pit Crew Tips — Practice These!</h3>
+          <div id="results-missed-list" class="missed-list"></div>
+        </div>
+
+        <div class="results-actions">
+          <button id="btn-race-again" class="btn-primary-action" type="button">🏁 Race Again!</button>
+          <button id="btn-results-garage" class="btn-secondary-action" type="button">🔧 Visit Garage</button>
+          <button id="btn-results-home" class="btn-ghost-action" type="button">Pick Tables</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- MODAL: GARAGE & UNLOCKS -->
+    <div id="modal-garage" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <div>
+            <h2 id="garage-title">🔧 Turbo Garage</h2>
+            <p class="modal-sub">Spend your stars to unlock new cars, turbo flames, and tracks!</p>
+          </div>
+          <div class="modal-header-right">
+            <div class="stat-pill stars-pill">
+              <span class="pill-icon">⭐</span>
+              <span id="garage-stars">0</span>
+            </div>
+            <button id="btn-close-garage" class="btn-close" type="button" aria-label="Close Garage">✕</button>
+          </div>
+        </div>
+
+        <div class="garage-tabs" role="tablist">
+          <button class="garage-tab active" data-tab="cars" type="button">🏎️ Race Cars</button>
+          <button class="garage-tab" data-tab="flames" type="button">🔥 Turbo Flames</button>
+          <button class="garage-tab" data-tab="tracks" type="button">🛣️ Tracks</button>
+        </div>
+
+        <div id="garage-grid" class="garage-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

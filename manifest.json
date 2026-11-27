@@ -1,0 +1,26 @@
+{
+  "name": "TURBO TIMES — Super Racing Maths",
+  "short_name": "Turbo Times",
+  "description": "Fun arcade racing game to practice times tables from 1x to 12x with turbo boosts, streaks, and unlockable cars!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1224",
+  "theme_color": "#0b1224",
+  "categories": ["education", "games", "kids"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
