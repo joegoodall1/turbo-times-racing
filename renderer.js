@@ -1004,6 +1004,7 @@ window.TurboRenderer = (() => {
       this._updateAndDrawParticles(ctx, dt);
 
       // 6. Draw Rival Cars (lanes 0, 1, 3)
+      const carTags = [];
       const rivalLanes = [0, 1, 3];
       state.rivals.forEach((rival, idx) => {
         const laneIdx = rivalLanes[idx];
@@ -1023,8 +1024,8 @@ window.TurboRenderer = (() => {
           });
           ctx.restore();
 
-          // Tiny rival badge
-          this._drawCarTag(ctx, rx, ry - 24 * carScale, rival.name, false);
+          // Tiny rival badge — queued so no car can paint over it
+          carTags.push({ x: rx, y: ry, text: rival.name, isPlayer: false });
         }
       });
 
@@ -1042,7 +1043,16 @@ window.TurboRenderer = (() => {
         topper: state.topper || "none"
       });
       ctx.restore();
-      this._drawCarTag(ctx, playerDrawX, py - 26 * carScale, "YOU", true);
+      carTags.push({ x: playerDrawX, y: py, text: "YOU", isPlayer: true });
+
+      // Draw every name badge last, so they always sit on top of the cars
+      for (const tag of carTags) {
+        this._drawCarTag(ctx, tag.x, tag.y, tag.text, tag.isPlayer, {
+          carScale,
+          laneH,
+          canvasW: w
+        });
+      }
 
       // Save player screen coords for particle triggers
       this.lastPlayerPos = { x: playerDrawX, y: py };
@@ -1059,17 +1069,47 @@ window.TurboRenderer = (() => {
       ctx.restore();
     }
 
-    _drawCarTag(ctx, x, y, text, isPlayer) {
+    /**
+     * Name badge for a car. Lanes are only a few pixels taller than the cars
+     * themselves (and on phones the cars nearly touch), so a badge above the
+     * roof always lands on the car in the next lane. Instead it sits level
+     * with its own car, just clear of the nose: vertically it stays inside
+     * its own lane, so it can never cover another racer.
+     */
+    _drawCarTag(ctx, carX, laneY, text, isPlayer, opts = {}) {
+      const { carScale = 1, laneH = 46, canvasW = 0 } = opts;
       ctx.save();
-      ctx.font = "800 11px 'Nunito', system-ui, sans-serif";
-      const tw = ctx.measureText(text).width + 12;
-      ctx.fillStyle = isPlayer ? "#facc15" : "rgba(15, 23, 42, 0.72)";
-      roundRect(ctx, x - tw / 2, y - 9, tw, 17, 8);
+
+      const tagH = Math.max(11, Math.min(16, laneH * 0.42));
+      const fontPx = Math.max(8, Math.round(tagH * 0.7));
+      ctx.font = `800 ${fontPx}px 'Nunito', system-ui, sans-serif`;
+      const tw = ctx.measureText(text).width + fontPx * 1.2;
+
+      // Ahead of the nose by default; the space behind belongs to the flame.
+      // If the car is close to an edge, use whichever side still has room.
+      const aheadX = carX + (44 + 12) * carScale + tw / 2;
+      const behindX = carX - (42 + 16) * carScale - tw / 2;
+      const fits = (cx) => !canvasW || (cx - tw / 2 >= 4 && cx + tw / 2 <= canvasW - 4);
+      let x = aheadX;
+      if (!fits(aheadX)) x = fits(behindX) ? behindX : (carX > canvasW / 2 ? behindX : aheadX);
+      if (canvasW) {
+        x = Math.max(tw / 2 + 4, Math.min(canvasW - tw / 2 - 4, x));
+      }
+
+      ctx.fillStyle = isPlayer ? "#facc15" : "rgba(15, 23, 42, 0.78)";
+      ctx.shadowColor = "rgba(2, 6, 23, 0.45)";
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      roundRect(ctx, x - tw / 2, laneY - tagH / 2, tw, tagH, tagH / 2);
       ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
       ctx.fillStyle = isPlayer ? "#0f172a" : "#f8fafc";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(text, x, y);
+      ctx.fillText(text, x, laneY + 0.5);
       ctx.restore();
     }
 
