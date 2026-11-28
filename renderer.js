@@ -155,6 +155,192 @@ window.TurboRenderer = (() => {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // Colour helpers — cheap, cached shading so bodywork can be lit, not flat
+  // ---------------------------------------------------------------------
+  const _rgbCache = new Map();
+  function toRGB(hex) {
+    let cached = _rgbCache.get(hex);
+    if (cached) return cached;
+    let h = String(hex || "").trim();
+    if (h[0] === "#") h = h.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    cached = h.length === 6 && Number.isFinite(n)
+      ? [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+      : [136, 136, 136];
+    _rgbCache.set(hex, cached);
+    return cached;
+  }
+
+  /** Mix a colour toward white (amt > 0) or black (amt < 0). */
+  function shade(hex, amt, alpha = 1) {
+    const [r, g, b] = toRGB(hex);
+    const target = amt > 0 ? 255 : 0;
+    const k = Math.min(1, Math.abs(amt));
+    const mix = (c) => Math.round(c + (target - c) * k);
+    return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${alpha})`;
+  }
+
+  function withAlpha(hex, alpha) {
+    const [r, g, b] = toRGB(hex);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  /**
+   * Trace the chassis silhouette for a car style (no fill/stroke).
+   * Shared by the contact shadow, the painted body, the gloss clip and the
+   * outline so every layer lines up exactly.
+   */
+  function bodyPath(ctx, style) {
+    ctx.beginPath();
+    if (style === "f1") {
+      ctx.moveTo(-30, -13);
+      ctx.quadraticCurveTo(-35, -13, -35, -8.5);
+      ctx.lineTo(-35, 8.5);
+      ctx.quadraticCurveTo(-35, 13, -30, 13);
+      ctx.lineTo(10, 13);
+      ctx.quadraticCurveTo(29, 12, 38, 6.5);
+      ctx.quadraticCurveTo(41.5, 0, 38, -6.5);
+      ctx.quadraticCurveTo(29, -12, 10, -13);
+      ctx.closePath();
+    } else if (style === "muscle" || style === "monster") {
+      roundRect(ctx, -35, -16, 74, 32, 9);
+    } else if (style === "hyper") {
+      ctx.moveTo(-36, -14);
+      ctx.quadraticCurveTo(0, -18.5, 38, -9);
+      ctx.quadraticCurveTo(43, 0, 38, 9);
+      ctx.quadraticCurveTo(0, 18.5, -36, 14);
+      ctx.quadraticCurveTo(-38.5, 0, -36, -14);
+      ctx.closePath();
+    } else if (style === "jet") {
+      ctx.moveTo(-32, -13);
+      ctx.quadraticCurveTo(-36, -13, -36, -9);
+      ctx.lineTo(-36, 9);
+      ctx.quadraticCurveTo(-36, 13, -32, 13);
+      ctx.lineTo(14, 13);
+      ctx.quadraticCurveTo(34, 7, 43, 1.5);
+      ctx.quadraticCurveTo(45, 0, 43, -1.5);
+      ctx.quadraticCurveTo(34, -7, 14, -13);
+      ctx.closePath();
+    } else if (style === "shark") {
+      ctx.moveTo(-35, -14);
+      ctx.quadraticCurveTo(6, -17, 38, -3.5);
+      ctx.quadraticCurveTo(42, 0, 38, 3.5);
+      ctx.quadraticCurveTo(6, 17, -35, 14);
+      ctx.quadraticCurveTo(-37.5, 0, -35, -14);
+      ctx.closePath();
+    } else {
+      roundRect(ctx, -35, -15, 74, 30, 11);
+    }
+  }
+
+  /** One wheel: rubber gradient, rolling tread, bright rim and hub. */
+  function drawWheel(ctx, wx, wy, ww, wh, car, boost, time, isFront) {
+    const r = Math.min(3.4, wh / 2);
+
+    // Rubber with a rounded, lit profile instead of a flat black block
+    const tire = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    tire.addColorStop(0, "#334155");
+    tire.addColorStop(0.42, "#111827");
+    tire.addColorStop(1, "#020617");
+    ctx.fillStyle = tire;
+    roundRect(ctx, wx, wy, ww, wh, r);
+    ctx.fill();
+
+    // Rolling tread blocks — speed reads even on a top-down wheel
+    ctx.save();
+    roundRect(ctx, wx, wy, ww, wh, r);
+    ctx.clip();
+    const spacing = 5;
+    const roll = ((time * (0.035 + boost * 0.09)) % spacing + spacing) % spacing;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.3)";
+    for (let tx = wx - spacing; tx < wx + ww + spacing; tx += spacing) {
+      ctx.fillRect(tx - roll, wy + 1.2, 1.6, wh - 2.4);
+    }
+    // Sidewall sheen along the top of the tyre
+    ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
+    ctx.fillRect(wx + 1, wy + 0.8, ww - 2, 1.1);
+    ctx.restore();
+
+    // Alloy rim + hub, tinted with the car's accent
+    const rimW = Math.max(5, ww * 0.34);
+    const rimX = wx + (ww - rimW) / 2;
+    const rimY = wy + wh * 0.22;
+    const rimH = wh * 0.56;
+    const rim = ctx.createLinearGradient(0, rimY, 0, rimY + rimH);
+    rim.addColorStop(0, shade(car.accent, 0.68));
+    rim.addColorStop(1, shade(car.accent, -0.45));
+    ctx.fillStyle = rim;
+    roundRect(ctx, rimX, rimY, rimW, rimH, Math.min(2, rimH / 2));
+    ctx.fill();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.fillRect(rimX + rimW / 2 - 0.5, rimY, 1, rimH);
+
+    // Motion blur smear off the back of the tyre under heavy boost
+    if (boost > 0.25) {
+      const smear = 4 + boost * 10;
+      const blur = ctx.createLinearGradient(wx - smear, 0, wx, 0);
+      blur.addColorStop(0, "rgba(15, 23, 42, 0)");
+      blur.addColorStop(1, `rgba(15, 23, 42, ${0.22 + boost * 0.2})`);
+      ctx.fillStyle = blur;
+      roundRect(ctx, wx - smear, wy + 0.8, smear + 2, wh - 1.6, r);
+      ctx.fill();
+    }
+
+    // Contact darkening where rubber meets tarmac
+    ctx.fillStyle = "rgba(2, 6, 23, 0.33)";
+    roundRect(ctx, wx + 0.6, wy + wh - 1.6, ww - 1.2, 2.2, 1);
+    ctx.fill();
+    if (isFront && boost > 0.5) {
+      // Hint of grip smoke at the front under hard acceleration
+      ctx.fillStyle = `rgba(226, 232, 240, ${(boost - 0.5) * 0.18})`;
+      ctx.beginPath();
+      ctx.arc(wx + ww * 0.2, wy + wh / 2, wh * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /** Layered exhaust jet with a soft heat bloom; flicker is time-based. */
+  function drawExhaustFlame(ctx, flameColors, boost, time, tailX) {
+    const flick =
+      Math.sin(time * 0.045) * 0.55 +
+      Math.sin(time * 0.113 + 1.3) * 0.3 +
+      Math.sin(time * 0.237 + 0.7) * 0.15;
+    const len = 13 + boost * 38 + flick * 5;
+    if (len <= 6) return;
+    const count = flameColors.length;
+
+    ctx.save();
+    // Heat bloom
+    const bloomR = len * 0.85 + 12;
+    const bloom = ctx.createRadialGradient(tailX - len * 0.3, 0, 1, tailX - len * 0.3, 0, bloomR);
+    bloom.addColorStop(0, withAlpha(flameColors[Math.min(1, count - 1)], 0.38 + boost * 0.22));
+    bloom.addColorStop(0.55, withAlpha(flameColors[count - 1], 0.16));
+    bloom.addColorStop(1, withAlpha(flameColors[count - 1], 0));
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(tailX - len * 0.3, 0, bloomR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tapered tongues, widest/darkest outside, hot core inside
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = count - 1; i >= 0; i--) {
+      const ratio = (i + 1) / count;
+      const wiggle = Math.sin(time * 0.09 + i * 1.7) * 2.2 * ratio;
+      const tip = tailX - len * ratio;
+      const halfW = 7 * ratio;
+      ctx.fillStyle = withAlpha(flameColors[i], 0.85);
+      ctx.beginPath();
+      ctx.moveTo(tailX + 1, -halfW);
+      ctx.quadraticCurveTo(tip + len * ratio * 0.35, -halfW * 0.72, tip, wiggle);
+      ctx.quadraticCurveTo(tip + len * ratio * 0.35, halfW * 0.72, tailX + 1, halfW);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /**
    * Draw a sleek top-down race car facing right (+X), centered at (0, 0).
    * scale = 1 draws roughly 78px long x 36px wide.
@@ -170,35 +356,33 @@ window.TurboRenderer = (() => {
       topper = "none"
     } = opts;
 
+    const style = car.style;
+    const isBig = style === "muscle" || style === "monster";
+
     ctx.save();
     ctx.scale(scale, scale);
     if (wobble) {
       ctx.rotate(Math.sin(wobble * 24) * 0.14 * Math.min(1, wobble));
     }
 
-    // Dynamic exhaust jet behind car
-    const flameLen = 14 + boost * 36 + Math.sin(time * 0.04) * 5;
-    if (flameLen > 8) {
-      for (let i = flameColors.length - 1; i >= 0; i--) {
-        const ratio = (i + 1) / flameColors.length;
-        ctx.fillStyle = flameColors[i];
-        ctx.beginPath();
-        ctx.moveTo(-36, -7 * ratio);
-        ctx.lineTo(-36 - flameLen * ratio, (Math.random() - 0.5) * 3);
-        ctx.lineTo(-36, 7 * ratio);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
 
-    // Drop shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-    roundRect(ctx, -38, -16, 78, 36, 12);
+    // 1. Exhaust jet behind the car
+    drawExhaustFlame(ctx, flameColors, boost, time, style === "jet" ? -37 : -36);
+
+    // 2. Soft contact shadow that follows the real silhouette
+    ctx.save();
+    ctx.translate(1.5, 6);
+    ctx.fillStyle = "rgba(2, 6, 23, 0.3)";
+    ctx.shadowColor = "rgba(2, 6, 23, 0.45)";
+    ctx.shadowBlur = 9;
+    bodyPath(ctx, style);
     ctx.fill();
+    ctx.restore();
 
-    // Wheels (monster trucks get oversized off-road wheels!)
-    ctx.fillStyle = "#0f172a";
-    const wheels = car.style === "monster"
+    // 3. Wheels (monster trucks get oversized off-road rubber!)
+    const wheels = style === "monster"
       ? [
           [-32, -25, 22, 11],
           [-32, 14, 22, 11],
@@ -211,187 +395,310 @@ window.TurboRenderer = (() => {
           [14, -19, 15, 7],
           [14, 12, 15, 7]
         ];
-    for (const [wx, wy, ww, wh] of wheels) {
-      roundRect(ctx, wx, wy, ww, wh, 3);
-      ctx.fill();
-      // Tire tread highlight
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(wx + 3, wy + 2, ww - 6, 2);
-      if (car.style === "monster") {
-        ctx.fillRect(wx + 3, wy + wh - 4, ww - 6, 2);
+    wheels.forEach(([wx, wy, ww, wh], i) => {
+      drawWheel(ctx, wx, wy, ww, wh, car, boost, time, i >= 2);
+    });
+
+    // 4. Swept wings behind the chassis for jet cars
+    if (style === "jet") {
+      const wing = ctx.createLinearGradient(-32, 0, 8, 0);
+      wing.addColorStop(0, shade(car.accent, -0.3));
+      wing.addColorStop(1, shade(car.accent, 0.25));
+      ctx.fillStyle = wing;
+      ctx.strokeStyle = shade(car.accent, -0.6, 0.9);
+      ctx.lineWidth = 1.4;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(8, 12 * dir);
+        ctx.lineTo(-20, 25 * dir);
+        ctx.lineTo(-32, 22 * dir);
+        ctx.lineTo(-24, 12 * dir);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
-      ctx.fillStyle = "#0f172a";
     }
 
-    // Swept wings behind chassis for jet cars
-    if (car.style === "jet") {
-      ctx.fillStyle = car.accent;
-      ctx.beginPath();
-      ctx.moveTo(8, -12);
-      ctx.lineTo(-20, -25);
-      ctx.lineTo(-32, -22);
-      ctx.lineTo(-24, -12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(8, 12);
-      ctx.lineTo(-20, 25);
-      ctx.lineTo(-32, 22);
-      ctx.lineTo(-24, 12);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // 5. Rear spoiler, mounted under the bodywork so it reads as attached
+    const spoilerGrad = ctx.createLinearGradient(0, -17, 0, 17);
+    spoilerGrad.addColorStop(0, shade(car.spoiler, 0.35));
+    spoilerGrad.addColorStop(0.5, shade(car.spoiler, 0.02));
+    spoilerGrad.addColorStop(1, shade(car.spoiler, -0.35));
+    ctx.fillStyle = spoilerGrad;
+    roundRect(ctx, -40, -17.5, 9.5, 35, 3.5);
+    ctx.fill();
+    ctx.strokeStyle = shade(car.spoiler, -0.65, 0.85);
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.fillStyle = withAlpha(car.accent, 0.95);
+    roundRect(ctx, -38.6, -15, 2.6, 30, 1.2);
+    ctx.fill();
+    // Spoiler endplate highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    roundRect(ctx, -39.4, -16.6, 7.8, 1.6, 0.8);
+    ctx.fill();
 
-    // Main Chassis shape by style
-    ctx.fillStyle = car.body;
-    if (car.style === "f1") {
-      // Sleek tapered F1 nose
-      ctx.beginPath();
-      ctx.moveTo(-34, -13);
-      ctx.lineTo(12, -13);
-      ctx.lineTo(40, -6);
-      ctx.lineTo(40, 6);
-      ctx.lineTo(12, 13);
-      ctx.lineTo(-34, 13);
-      ctx.closePath();
-      ctx.fill();
-      // Front wing
-      ctx.fillStyle = car.accent;
-      roundRect(ctx, 30, -16, 8, 32, 3);
-      ctx.fill();
-    } else if (car.style === "muscle" || car.style === "monster") {
-      // Wide muscular hood
-      roundRect(ctx, -35, -16, 74, 32, 8);
-      ctx.fill();
-      // Side vents
-      ctx.fillStyle = car.accent;
-      ctx.fillRect(-10, -16, 18, 4);
-      ctx.fillRect(-10, 12, 18, 4);
-    } else if (car.style === "hyper") {
-      // Futuristic sculpted hypercar
-      ctx.beginPath();
-      ctx.moveTo(-36, -15);
-      ctx.quadraticCurveTo(0, -18, 39, -9);
-      ctx.quadraticCurveTo(43, 0, 39, 9);
-      ctx.quadraticCurveTo(0, 18, -36, 15);
-      ctx.closePath();
-      ctx.fill();
-    } else if (car.style === "jet") {
-      // Pointed supersonic jet fuselage
-      ctx.beginPath();
-      ctx.moveTo(-36, -13);
-      ctx.lineTo(14, -13);
-      ctx.lineTo(44, 0);
-      ctx.lineTo(14, 13);
-      ctx.lineTo(-36, 13);
-      ctx.closePath();
-      ctx.fill();
-    } else if (car.style === "shark") {
-      // Curved shark body + toothy snout
-      ctx.beginPath();
-      ctx.moveTo(-35, -14);
-      ctx.quadraticCurveTo(6, -17, 42, 0);
-      ctx.quadraticCurveTo(6, 17, -35, 14);
-      ctx.closePath();
-      ctx.fill();
-      // Side pectoral fins
-      ctx.fillStyle = car.spoiler;
-      ctx.beginPath();
-      ctx.moveTo(2, -13);
-      ctx.lineTo(-10, -22);
-      ctx.lineTo(-15, -13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(2, 13);
-      ctx.lineTo(-10, 22);
-      ctx.lineTo(-15, 13);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      // GT coupe / police
-      roundRect(ctx, -35, -15, 74, 30, 11);
-      ctx.fill();
-    }
+    // 6. Painted chassis — vertical light ramp gives it volume
+    const bodyGrad = ctx.createLinearGradient(0, isBig ? -17 : -16, 0, isBig ? 17 : 16);
+    bodyGrad.addColorStop(0, shade(car.body, 0.46));
+    bodyGrad.addColorStop(0.16, shade(car.body, 0.2));
+    bodyGrad.addColorStop(0.46, shade(car.body, 0.02));
+    bodyGrad.addColorStop(0.78, shade(car.body, -0.19));
+    bodyGrad.addColorStop(1, shade(car.body, -0.36));
+    bodyPath(ctx, style);
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
 
-    // Racing stripe(s)
+    // 7. Everything painted on the bodywork is clipped to the silhouette
+    ctx.save();
+    bodyPath(ctx, style);
+    ctx.clip();
+
+    // Racing stripe(s) / livery panels
     ctx.fillStyle = car.stripe;
-    if (car.style === "muscle" || car.style === "monster") {
-      ctx.fillRect(-33, -6, 68, 4);
-      ctx.fillRect(-33, 2, 68, 4);
-    } else if (car.style === "police") {
-      // White doors / roof panel for interceptor look
-      roundRect(ctx, -18, -14, 32, 28, 5);
+    if (isBig) {
+      ctx.fillRect(-36, -6.5, 76, 4.5);
+      ctx.fillRect(-36, 2, 76, 4.5);
+      // Bonnet vents
+      ctx.fillStyle = shade(car.accent, -0.1);
+      ctx.fillRect(-10, -17, 18, 4);
+      ctx.fillRect(-10, 13, 18, 4);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.4)";
+      for (const vy of [-16, 14]) {
+        for (let vx = -8; vx < 7; vx += 4) ctx.fillRect(vx, vy, 1.6, 3);
+      }
+    } else if (style === "police") {
+      roundRect(ctx, -18, -16, 32, 32, 5);
       ctx.fill();
+      ctx.fillStyle = "rgba(2, 6, 23, 0.14)";
+      ctx.fillRect(-18, -16, 2, 32);
+      ctx.fillRect(12, -16, 2, 32);
     } else {
-      ctx.fillRect(-32, -3.5, 66, 7);
+      ctx.fillRect(-38, -4, 78, 8);
+      ctx.fillStyle = withAlpha(car.stripe, 0.45);
+      ctx.fillRect(-38, -7, 78, 2);
+      ctx.fillRect(-38, 5, 78, 2);
     }
 
-    // Accent trim on nose (or shark teeth)
-    if (car.style === "shark") {
+    // Shoulder shading + panel seams for a moulded, non-flat surface
+    const topShade = ctx.createLinearGradient(0, -18, 0, -4);
+    topShade.addColorStop(0, "rgba(255, 255, 255, 0.4)");
+    topShade.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = topShade;
+    ctx.fillRect(-42, -19, 90, 16);
+
+    const botShade = ctx.createLinearGradient(0, 4, 0, 19);
+    botShade.addColorStop(0, "rgba(2, 6, 23, 0)");
+    botShade.addColorStop(1, "rgba(2, 6, 23, 0.3)");
+    ctx.fillStyle = botShade;
+    ctx.fillRect(-42, 3, 90, 17);
+
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.22)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-20, -17);
+    ctx.lineTo(-20, 17);
+    ctx.moveTo(16, -17);
+    ctx.lineTo(16, 17);
+    ctx.stroke();
+
+    // Long specular gloss running down the car's shoulder
+    const gloss = ctx.createLinearGradient(-36, -13, 36, -7);
+    gloss.addColorStop(0, "rgba(255, 255, 255, 0)");
+    gloss.addColorStop(0.35, "rgba(255, 255, 255, 0.5)");
+    gloss.addColorStop(0.7, "rgba(255, 255, 255, 0.12)");
+    gloss.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = gloss;
+    ctx.beginPath();
+    ctx.moveTo(-34, -12.5);
+    ctx.quadraticCurveTo(0, -15, 36, -8.5);
+    ctx.quadraticCurveTo(0, -11, -34, -8.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Nose accent trim (or shark teeth)
+    if (style === "shark") {
       ctx.fillStyle = "#ffffff";
       for (const ty of [-6, -2, 2, 6]) {
         ctx.beginPath();
-        ctx.moveTo(26, ty - 2);
+        ctx.moveTo(25, ty - 2.2);
         ctx.lineTo(32, ty);
-        ctx.lineTo(26, ty + 2);
+        ctx.lineTo(25, ty + 2.2);
         ctx.closePath();
         ctx.fill();
       }
     } else {
-      ctx.fillStyle = car.accent;
+      const trim = ctx.createLinearGradient(0, -10, 0, 10);
+      trim.addColorStop(0, shade(car.accent, 0.4));
+      trim.addColorStop(1, shade(car.accent, -0.25));
+      ctx.fillStyle = trim;
       roundRect(ctx, 20, -10, 12, 20, 4);
       ctx.fill();
     }
 
-    // Rear spoiler
-    ctx.fillStyle = car.spoiler;
-    roundRect(ctx, -39, -17, 9, 34, 3);
+    // Tail light bar
+    ctx.fillStyle = "rgba(239, 68, 68, 0.95)";
+    roundRect(ctx, -34, -11, 3.4, 8, 1.6);
     ctx.fill();
-    ctx.fillStyle = car.accent;
-    ctx.fillRect(-38, -15, 3, 30);
+    roundRect(ctx, -34, 3, 3.4, 8, 1.6);
+    ctx.fill();
+    ctx.fillStyle = "rgba(254, 226, 226, 0.65)";
+    ctx.fillRect(-33.4, -10.2, 1.1, 6.4);
+    ctx.fillRect(-33.4, 3.8, 1.1, 6.4);
 
-    // Cockpit / Windshield
-    ctx.fillStyle = "#0f172a";
-    roundRect(ctx, -14, -10, 26, 20, 8);
-    ctx.fill();
-    ctx.fillStyle = car.cockpit;
-    roundRect(ctx, -10, -8, 19, 16, 6);
-    ctx.fill();
-    // Windshield shine
-    ctx.fillStyle = "rgba(255,255,255,0.55)";
-    roundRect(ctx, 0, -6, 6, 12, 3);
+    // Headlamps set into the nose
+    const lampX = style === "jet" || style === "shark" ? 28 : 31;
+    for (const ly of [-8.8, 8.8]) {
+      const lamp = ctx.createRadialGradient(lampX + 1.5, ly, 0.5, lampX + 1.5, ly, 5);
+      lamp.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+      lamp.addColorStop(0.5, isPlayer ? "rgba(254, 240, 138, 0.9)" : "rgba(226, 232, 240, 0.85)");
+      lamp.addColorStop(1, "rgba(148, 163, 184, 0.15)");
+      ctx.fillStyle = lamp;
+      roundRect(ctx, lampX - 1, ly - 2.7, 5.6, 5.4, 2.2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.45)";
+      ctx.lineWidth = 0.9;
+      roundRect(ctx, lampX - 1, ly - 2.7, 5.6, 5.4, 2.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 8. Crisp outline so the car separates from the tarmac at any size
+    bodyPath(ctx, style);
+    ctx.strokeStyle = shade(car.body, -0.62, 0.95);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Rim light along the top edge only, and a dark lip underneath
+    ctx.save();
+    bodyPath(ctx, style);
+    ctx.clip();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-50, -30, 110, 25.5);
+    ctx.clip();
+    bodyPath(ctx, style);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.rect(-50, 5, 110, 30);
+    ctx.clip();
+    bodyPath(ctx, style);
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.3)";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.restore();
+
+    // 9. Side pectoral fins on the shark body (outside the silhouette)
+    if (style === "shark") {
+      ctx.fillStyle = shade(car.spoiler, 0.05);
+      ctx.strokeStyle = shade(car.spoiler, -0.55, 0.9);
+      ctx.lineWidth = 1.3;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(2, 13 * dir);
+        ctx.quadraticCurveTo(-6, 21 * dir, -15, 13 * dir);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // 10. Cockpit: moulded canopy, tinted glass, driver's helmet
+    ctx.fillStyle = "rgba(2, 6, 23, 0.95)";
+    roundRect(ctx, -14.5, -10.5, 27, 21, 8.5);
     ctx.fill();
 
-    // Built-in police siren bar if police car & no custom siren topper
-    if (car.style === "police" && topper !== "siren") {
+    const glass = ctx.createLinearGradient(0, -8, 0, 8);
+    glass.addColorStop(0, shade(car.cockpit, 0.5));
+    glass.addColorStop(0.45, shade(car.cockpit, 0));
+    glass.addColorStop(1, shade(car.cockpit, -0.42));
+    ctx.fillStyle = glass;
+    roundRect(ctx, -10.5, -8, 19.5, 16, 6);
+    ctx.fill();
+
+    ctx.save();
+    roundRect(ctx, -10.5, -8, 19.5, 16, 6);
+    ctx.clip();
+    // Driver helmet peeking out of the canopy
+    const helmet = ctx.createRadialGradient(-3, -2, 0.5, -2, 0, 5.5);
+    helmet.addColorStop(0, shade(car.accent, 0.55));
+    helmet.addColorStop(1, shade(car.accent, -0.3));
+    ctx.fillStyle = helmet;
+    ctx.beginPath();
+    ctx.arc(-2, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(2, 6, 23, 0.75)";
+    ctx.beginPath();
+    ctx.ellipse(1.2, 0, 1.8, 3.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Angled glass reflections across the canopy
+    ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+    ctx.beginPath();
+    ctx.moveTo(2, -9);
+    ctx.lineTo(8, -9);
+    ctx.lineTo(2, 9);
+    ctx.lineTo(-4, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.beginPath();
+    ctx.moveTo(6, -9);
+    ctx.lineTo(9.5, -9);
+    ctx.lineTo(4, 9);
+    ctx.lineTo(0.5, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.3)";
+    ctx.lineWidth = 1;
+    roundRect(ctx, -10.5, -8, 19.5, 16, 6);
+    ctx.stroke();
+
+    // 11. Built-in police siren bar if police car & no custom siren topper
+    if (style === "police" && topper !== "siren") {
       drawCarTopper(ctx, "siren", time);
     }
 
     // Built-in shark dorsal fin on shark car
-    if (car.style === "shark" && topper === "none") {
+    if (style === "shark" && topper === "none") {
       drawCarTopper(ctx, "shark-fin", time);
     }
 
     // Equipped roof topper!
     drawCarTopper(ctx, topper, time);
 
-    // Headlight glow cones
-    ctx.fillStyle = isPlayer ? "rgba(254, 240, 138, 0.45)" : "rgba(255, 255, 255, 0.28)";
+    // 12. Headlight beams, fading out instead of ending in a hard edge
+    const noseX = style === "jet" ? 44 : 37;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const warm = isPlayer ? "254, 240, 138" : "226, 240, 255";
+    for (const dir of [-1, 1]) {
+      const beam = ctx.createLinearGradient(noseX - 4, 0, noseX + 32, 0);
+      beam.addColorStop(0, `rgba(${warm}, 0.42)`);
+      beam.addColorStop(0.35, `rgba(${warm}, 0.16)`);
+      beam.addColorStop(1, `rgba(${warm}, 0)`);
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(noseX - 4, 6.5 * dir);
+      ctx.quadraticCurveTo(noseX + 6, 8 * dir, noseX + 31, 3 * dir);
+      ctx.quadraticCurveTo(noseX + 6, 13.5 * dir, noseX - 4, 11.5 * dir);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Pool of light right in front of the nose
+    const pool = ctx.createRadialGradient(noseX + 2, 0, 1, noseX + 2, 0, 16);
+    pool.addColorStop(0, `rgba(${warm}, 0.28)`);
+    pool.addColorStop(1, `rgba(${warm}, 0)`);
+    ctx.fillStyle = pool;
     ctx.beginPath();
-    ctx.moveTo(37, -11);
-    ctx.lineTo(64, -18);
-    ctx.lineTo(64, -4);
-    ctx.closePath();
+    ctx.arc(noseX + 2, 0, 16, 0, Math.PI * 2);
     ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(37, 11);
-    ctx.lineTo(64, 4);
-    ctx.lineTo(64, 18);
-    ctx.closePath();
-    ctx.fill();
+    ctx.restore();
 
-    // Player subtle halo ring
+    // 13. Player halo ring
     if (isPlayer) {
       ctx.strokeStyle = boost > 0.2 ? "rgba(250, 204, 21, 0.85)" : "rgba(255, 255, 255, 0.55)";
       ctx.lineWidth = 2;
