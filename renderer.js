@@ -12,6 +12,41 @@ window.TurboRenderer = (() => {
     ctx.closePath();
   }
 
+  /**
+   * Compact roof lights moulded into the Turbo Police car itself.
+   * Deliberately lower-profile than the "siren" roof topper so an equipped
+   * Turbo Siren still looks like a real upgrade on a police car.
+   */
+  function drawPoliceRoofLights(ctx, time) {
+    const flash = Math.floor(time / 160) % 2 === 0;
+    ctx.fillStyle = "#0b1220";
+    roundRect(ctx, -3.6, -7.5, 5.6, 15, 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.lineWidth = 0.8;
+    roundRect(ctx, -3.6, -7.5, 5.6, 15, 2);
+    ctx.stroke();
+
+    ctx.fillStyle = flash ? "#f87171" : "#b91c1c";
+    roundRect(ctx, -2.9, -6.8, 4.2, 5.4, 1.4);
+    ctx.fill();
+    ctx.fillStyle = !flash ? "#60c8f8" : "#0369a1";
+    roundRect(ctx, -2.9, 1.4, 4.2, 5.4, 1.4);
+    ctx.fill();
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(239, 68, 68, ${flash ? 0.22 : 0.06})`;
+    ctx.beginPath();
+    ctx.arc(-0.8, -4, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(56, 189, 248, ${flash ? 0.06 : 0.22})`;
+    ctx.beginPath();
+    ctx.arc(-0.8, 4, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawCarTopper(ctx, topperId, time) {
     if (!topperId || topperId === "none") return;
 
@@ -29,21 +64,68 @@ window.TurboRenderer = (() => {
       ctx.textBaseline = "middle";
       ctx.fillText("1", -2, 0.5);
     } else if (topperId === "siren") {
+      // Alternating flash, but BOTH lenses stay lit so the siren still reads
+      // as a siren in a still frame (e.g. the garage preview cards).
       const flash = Math.floor(time / 160) % 2 === 0;
-      ctx.fillStyle = "#0f172a";
-      roundRect(ctx, -6, -11, 8, 22, 3);
+
+      // Shadow under the bar so it sits proud of the roof
+      ctx.fillStyle = "rgba(2, 6, 23, 0.5)";
+      roundRect(ctx, -8.5, -14, 13, 28, 4.5);
       ctx.fill();
-      ctx.fillStyle = flash ? "#ef4444" : "#7f1d1d";
-      roundRect(ctx, -5, -10, 6, 9, 2);
+
+      // Light bar housing
+      ctx.fillStyle = "#0b1220";
+      roundRect(ctx, -7.5, -13.5, 11, 27, 3.5);
       ctx.fill();
-      ctx.fillStyle = !flash ? "#38bdf8" : "#1e3a8a";
-      roundRect(ctx, -5, 1, 6, 9, 2);
-      ctx.fill();
-      // Glow halo
-      ctx.fillStyle = flash ? "rgba(239, 68, 68, 0.35)" : "rgba(56, 189, 248, 0.35)";
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.6)";
+      ctx.lineWidth = 1;
+      roundRect(ctx, -7.5, -13.5, 11, 27, 3.5);
+      ctx.stroke();
+
+      // Glow halos — both on, the flashing side burning brighter
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(239, 68, 68, ${flash ? 0.5 : 0.18})`;
       ctx.beginPath();
-      ctx.arc(-2, flash ? -6 : 6, 11, 0, Math.PI * 2);
+      ctx.arc(-2, -7.5, 12.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = `rgba(56, 189, 248, ${flash ? 0.18 : 0.5})`;
+      ctx.beginPath();
+      ctx.arc(-2, 7.5, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Red lens
+      const redLens = ctx.createLinearGradient(-6, 0, 2, 0);
+      redLens.addColorStop(0, flash ? "#fecaca" : "#f87171");
+      redLens.addColorStop(0.5, flash ? "#ef4444" : "#dc2626");
+      redLens.addColorStop(1, flash ? "#b91c1c" : "#991b1b");
+      ctx.fillStyle = redLens;
+      roundRect(ctx, -6.3, -12.3, 8.6, 11, 2.4);
+      ctx.fill();
+
+      // Blue lens
+      const blueLens = ctx.createLinearGradient(-6, 0, 2, 0);
+      blueLens.addColorStop(0, !flash ? "#e0f2fe" : "#7dd3fc");
+      blueLens.addColorStop(0.5, !flash ? "#38bdf8" : "#0ea5e9");
+      blueLens.addColorStop(1, !flash ? "#0369a1" : "#075985");
+      ctx.fillStyle = blueLens;
+      roundRect(ctx, -6.3, 1.3, 8.6, 11, 2.4);
+      ctx.fill();
+
+      // Centre divider + lens glints
+      ctx.fillStyle = "#0b1220";
+      ctx.fillRect(-6.3, -1.6, 8.6, 3.2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.fillRect(-5.2, -11.2, 1.8, 8.8);
+      ctx.fillRect(-5.2, 2.4, 1.8, 8.8);
+
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.85)";
+      ctx.lineWidth = 1;
+      roundRect(ctx, -6.3, -12.3, 8.6, 11, 2.4);
+      ctx.stroke();
+      roundRect(ctx, -6.3, 1.3, 8.6, 11, 2.4);
+      ctx.stroke();
     } else if (topperId === "shark-fin") {
       ctx.fillStyle = "#38bdf8";
       ctx.strokeStyle = "#0c4a6e";
@@ -657,9 +739,9 @@ window.TurboRenderer = (() => {
     roundRect(ctx, -10.5, -8, 19.5, 16, 6);
     ctx.stroke();
 
-    // 11. Built-in police siren bar if police car & no custom siren topper
-    if (style === "police" && topper !== "siren") {
-      drawCarTopper(ctx, "siren", time);
+    // 11. Built-in police roof lights, unless a roof topper takes that space
+    if (style === "police" && (!topper || topper === "none")) {
+      drawPoliceRoofLights(ctx, time);
     }
 
     // Built-in shark dorsal fin on shark car
